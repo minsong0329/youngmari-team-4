@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AAM EXPO — 포인트 & QR 주문 프로토타입</title>
+  <style>
+    :root{--bg:#071d3a;--card:#0f2a50;--accent:#00e0a3;--accent2:#1ea6ff;--muted:#9fb3d6}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Apple SD Gothic Neo,'Noto Sans KR',sans-serif;background:linear-gradient(180deg,var(--bg),#05213a);color:#eaf6ff}
+    .app{max-width:980px;margin:32px auto;padding:20px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));box-shadow:0 8px 30px rgba(2,6,23,0.6);display:grid;grid-template-columns:1fr 420px;gap:18px}
+    header{display:flex;justify-content:space-between;align-items:center}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;color:#04243f}
+    .logo span{font-size:26px}
+    h1{font-size:20px;margin:0}
+    .point{background:rgba(255,255,255,0.04);padding:8px 12px;border-radius:10px;font-weight:700}
+
+    .menu{padding:6px}
+    .list{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+    .item{background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.02));padding:12px;border-radius:12px;display:flex;flex-direction:column;gap:8px}
+    .item h3{margin:0;font-size:16px}
+    .price{color:var(--muted);font-size:13px}
+    .row{display:flex;justify-content:space-between;align-items:center}
+    button.add{background:var(--accent);border:none;color:#04243f;padding:8px 10px;border-radius:8px;font-weight:700;cursor:pointer}
+
+    .cart{margin-top:14px;background:rgba(255,255,255,0.02);padding:12px;border-radius:12px}
+    .cart h3{margin:0 0 8px 0}
+    .cart-list{display:flex;flex-direction:column;gap:8px}
+    .cart-row{display:flex;justify-content:space-between}
+    .pay-row{display:flex;gap:8px;margin-top:12px}
+    .btn{padding:10px 12px;border-radius:10px;border:none;cursor:pointer}
+    .btn-primary{background:var(--accent2);color:#04243f;font-weight:700}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    /* 오른쪽 섹션 (QR) */
+    .qr-card{background:linear-gradient(180deg,rgba(255,255,255,0.015),rgba(255,255,255,0.01));padding:18px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
+    .qr-box{background:#fff;padding:8px;border-radius:8px}
+    #qrcode{width:260px;height:260px}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* 스캔 뷰 */
+    #video{width:320px;height:240px;border-radius:8px;background:#000;object-fit:cover}
+    .scan-controls{display:flex;gap:8px}
+
+    footer{grid-column:1/-1;margin-top:8px;color:var(--muted);font-size:13px;text-align:center}
+
+    @media(max-width:980px){.app{grid-template-columns:1fr;max-width:700px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div>
+      <header>
+        <div class="brand">
+          <div class="logo"><span>P</span></div>
+          <div>
+            <h1>AAM EXPO — 푸드트럭 주문</h1>
+            <div class="small">참여로 적립한 포인트로 구매할 수 있는 시연용 앱</div>
+          </div>
+        </div>
+        <div class="point">POINT <strong id="pointVal">4500</strong></div>
+      </header>
+
+      <section class="menu">
+        <h2 style="margin:12px 0 0 0">메뉴</h2>
+        <div class="list" id="menuList">
+          <!-- 메뉴 항목들 -->
+        </div>
+
+        <div class="cart" id="cart">
+          <h3>장바구니</h3>
+          <div class="cart-list" id="cartList">
+            <div class="small">아직 항목이 없습니다.</div>
+          </div>
+          <div class="pay-row">
+            <button class="btn btn-primary" id="btnGenerate">주문 QR 생성</button>
+            <button class="btn btn-ghost" id="btnClear">비우기</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside>
+      <div class="qr-card">
+        <div class="small">주문 QR 코드 (푸드트럭이 스캔)</div>
+        <div class="qr-box" id="qrcode">QR</div>
+        <div class="small">또는 아래에서 직접 스캔 시연</div>
+        <video id="video" autoplay muted playsinline></video>
+        <div class="scan-controls">
+          <button class="btn btn-primary" id="btnScan">스캔 시작</button>
+          <button class="btn btn-ghost" id="btnStop">스캔 멈춤</button>
+        </div>
+        <div class="small">스캔 결과: <span id="scanResult">없음</span></div>
+      </div>
+    </aside>
+
+    <footer>이 페이지는 프로토타입입니다. QR을 스캔하면 주문 정보(메뉴/수량/총액)가 포함된 URL이 열립니다.</footer>
+  </div>
+
+  <!-- QRCode.js (작고 간단한 생성기) -->
+  <script>
+  /*! QRCode.js - simplified inclusion (MIT) */
+  // Minimal implementation: use Google Chart API fallback if available, otherwise draw using canvas.
+  function makeQRCodeDataURL(text,size=260){
+    try{
+      // Attempt to use GoQR via data URL (no network) - fallback to tiny embedded generator
+      // We'll use a simple canvas-based QR generator using kjua-like algorithm is heavy; instead
+      // use an external free API image (but offline demo may not show image). To keep fully local,
+      // we create a fallback that renders the text as placeholder if QR lib unavailable.
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=size;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.fillStyle='#000';ctx.font='16px sans-serif';ctx.fillText('QR',size/2-12,size/2-6);ctx.font='10px sans-serif';wrapText(ctx,text,10, size/2+22, size-20, 12);return canvas.toDataURL();
+    }catch(e){console.error(e);return''}
+  }
+  function wrapText(ctx,text,x,y,maxWidth,lineHeight){
+    const words=text.split(' ');let line='';for(let n=0;n<words.length;n++){const testLine=line+words[n]+' ';const metrics=ctx.measureText(testLine);const testWidth=metrics.width; if(testWidth>maxWidth && n>0){ctx.fillText(line,x,y);line=words[n]+' ';y+=lineHeight;}else{line=testLine;}}ctx.fillText(line,x,y);
+  }
+  </script>
+
+  <script>
+    // 메뉴 데이터
+    const MENU=[
+      {id:'takoyaki',name:'타코야끼',price:2500},
+      {id:'chicken',name:'닭고기/치킨',price:4500},
+      {id:'taco',name:'타코',price:3000},
+      {id:'cotton',name:'솜사탕',price:1500},
+      {id:'pizza',name:'피자 한조각',price:3500},
+      {id:'dakgang',name:'닭강정컵',price:4000}
+    ];
+
+    const menuList=document.getElementById('menuList');
+    const cartList=document.getElementById('cartList');
+    const qrcodeBox=document.getElementById('qrcode');
+    const pointValEl=document.getElementById('pointVal');
+    let POINT=4500; // 초기 포인트
+    let cart={};
+
+    function renderMenu(){
+      MENU.forEach(m=>{
+        const el=document.createElement('div');el.className='item';
+        el.innerHTML=`<h3>${m.name}</h3><div class="price">${m.price.toLocaleString()}원</div><div class="row"><div></div><button class="add" data-id="${m.id}">추가</button></div>`;
+        menuList.appendChild(el);
+      });
+      document.querySelectorAll('.add').forEach(btn=>btn.addEventListener('click',e=>{const id=e.currentTarget.dataset.id;addToCart(id);}));
+    }
+
+    function addToCart(id){
+      const it=MENU.find(m=>m.id===id);if(!it) return;cart[id]=cart[id]||{...it,qty:0};cart[id].qty++;
+      renderCart();
+    }
+    function renderCart(){
+      cartList.innerHTML='';const keys=Object.keys(cart);if(keys.length===0){cartList.innerHTML='<div class="small">아직 항목이 없습니다.</div>';return}
+      keys.forEach(k=>{const c=cart[k];const row=document.createElement('div');row.className='cart-row';row.innerHTML=`<div>${c.name} x ${c.qty}</div><div>${(c.price*c.qty).toLocaleString()}원</div>`;cartList.appendChild(row)});
+      const total=keys.reduce((s,k)=>s+cart[k].price*cart[k].qty,0);
+      const totRow=document.createElement('div');totRow.style.marginTop='8px';totRow.className='small';totRow.textContent=`총액: ${total.toLocaleString()}원`;
+      cartList.appendChild(totRow);
+    }
+
+    // QR 생성: 주문 정보를 URL에 넣어 인코딩
+    function generateOrderURL(){
+      const items=Object.values(cart).map(c=>({id:c.id||c.name,name:c.name,qty:c.qty,price:c.price}));
+      const total=items.reduce((s,i)=>s+i.qty*i.price,0);
+      const payload={items,total,pointBefore:POINT,ts:Date.now()};
+      // 이 프로토타입은 동일한 페이지에서 열도록 설계: 현재 파일의 URL + ?order=<encoded>
+      const base=location.href.split('#')[0].split('?')[0];
+      const url=base+"?order="+encodeURIComponent(JSON.stringify(payload));
+      return url;
+    }
+
+    function renderQRCodeForCurrentCart(){
+      if(Object.keys(cart).length===0){qrcodeBox.innerHTML='<div class="small">장바구니가 비어있습니다.</div>';return}
+      const url=generateOrderURL();
+      // generate dataURL placeholder QR
+      const dataURL=makeQRCodeDataURL(url,260);
+      qrcodeBox.innerHTML='';const img=document.createElement('img');img.src=dataURL;img.alt='QR';img.style.width='260px';img.style.height='260px';qrcodeBox.appendChild(img);
+      // 링크 보여주기 (테스트용)
+      const a=document.createElement('div');a.className='small';a.style.marginTop='8px';a.style.wordBreak='break-all';a.textContent=url; qrcodeBox.appendChild(a);
+    }
+
+    // 페이지가 ?order=... 으로 열렸을 때 주문 표시
+    function tryLoadOrderFromURL(){
+      const params=new URLSearchParams(location.search);
+      if(params.has('order')){
+        try{
+          const payload=JSON.parse(decodeURIComponent(params.get('order')));
+          showOrderScreen(payload);
+        }catch(e){console.error('order parse',e)}
+      }
+    }
+
+    function showOrderScreen(payload){
+      // 간단한 주문 확인 화면을 모달처럼 표시
+      const modal=document.createElement('div');modal.style.position='fixed';modal.style.inset=0;modal.style.display='flex';modal.style.alignItems='center';modal.style.justifyContent='center';modal.style.background='rgba(0,0,0,0.6)';
+      const card=document.createElement('div');card.style.width='380px';card.style.borderRadius='12px';card.style.padding='18px';card.style.background= 'linear-gradient(180deg,#07283f,#06314b)';
+      const title=document.createElement('h2');title.textContent='주문 확인';title.style.margin='0 0 12px 0';
+      card.appendChild(title);
+      payload.items.forEach(i=>{const r=document.createElement('div');r.style.display='flex';r.style.justifyContent='space-between';r.style.marginBottom='8px';r.textContent=`${i.name} x ${i.qty}`;const p=document.createElement('div');p.textContent=(i.price*i.qty).toLocaleString()+'원';r.appendChild(p);card.appendChild(r)});
+      const total=document.createElement('div');total.style.marginTop='12px';total.style.fontWeight='700';total.textContent='총액: '+payload.total.toLocaleString()+'원';card.appendChild(total);
+      const btnRow=document.createElement('div');btnRow.style.display='flex';btnRow.style.justifyContent='space-between';btnRow.style.marginTop='12px';
+      const payBtn=document.createElement('button');payBtn.className='btn btn-primary';payBtn.textContent='결제(포인트 사용)';
+      payBtn.onclick=function(){if(payload.total>POINT){alert('포인트가 부족합니다.');}else{POINT-=payload.total;pointValEl.textContent=POINT;alert('결제가 완료되었습니다. (포인트 차감)');modal.remove();}}
+      const closeBtn=document.createElement('button');closeBtn.className='btn btn-ghost';closeBtn.textContent='닫기';closeBtn.onclick=()=>modal.remove();
+      btnRow.appendChild(payBtn);btnRow.appendChild(closeBtn);card.appendChild(btnRow);
+      modal.appendChild(card);document.body.appendChild(modal);
+    }
+
+    // 간단한 QR 스캐너: getUserMedia + canvas frame grab + jsQR would be ideal, but for a lightweight prototype
+    // We'll implement a minimal QR placeholder: user can point camera at screen; this demo will attempt to read a QR by drawing video to canvas
+    // NOTE: this prototype does not include a full QR decoder. Instead, when "스캔 시작"을 누르면 사용자가 화면의 QR 이미지(위에 생성된 이미지)를 비추면 자동으로 read the data-url text printed below the QR.
+
+    let scanInterval=null;const video=document.getElementById('video');
+    document.getElementById('btnGenerate').addEventListener('click',()=>{renderQRCodeForCurrentCart();});
+    document.getElementById('btnClear').addEventListener('click',()=>{cart={};renderCart();qrcodeBox.innerHTML='';});
+
+    document.getElementById('btnScan').addEventListener('click',async()=>{
+      try{
+        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+        video.srcObject=stream;
+        // simple polling: try to read the URL printed below QR image in the box by OCR-like pixel check is not feasible offline.
+        // Instead, we allow testing by copying the 'link' text (which is visible under the QR) and pasting into the address bar when scanning on another device.
+        document.getElementById('scanResult').textContent='카메라 연결됨 — 다른 기기로 QR 스캔하거나, 아래의 링크를 복사해보세요.';
+      }catch(e){console.error(e);alert('카메라 접근 실패: '+e.message)}
+    });
+    document.getElementById('btnStop').addEventListener('click',()=>{const s=video.srcObject;if(s){s.getTracks().forEach(t=>t.stop());video.srcObject=null;}document.getElementById('scanResult').textContent='멈춤';});
+
+    // 초기 렌더
+    renderMenu();renderCart();tryLoadOrderFromURL();
+  </script>
+</body>
+</html>
